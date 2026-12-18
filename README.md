@@ -1,0 +1,60 @@
+# Cheater Tag Self Check — PAYDAY 2
+
+A lightweight **SuperBLT** diagnostic mod for **PAYDAY 2** that locally checks whether your current profile or loadout triggers the red **CHEATER** tag for other players in online lobbies — without sending any data over the network.
+
+## Why use this mod?
+
+In PAYDAY 2, the red **CHEATER** tag is only visible to other players, and many public lobbies have *Auto-Kick Cheaters* enabled. Even legitimate players can accidentally trigger the tag due to:
+
+- Rebalance or QoL mods silently altering deployable/throwable caps or skill points.
+- Old loadouts still referencing DLC items after losing access (Steam Family Sharing changes, platform switches, `pd2_clan` sync issues, etc.).
+- Stale secondary deployable slots left equipped without *Jack of All Trades Aced*.
+- Testing a new modpack before joining public lobbies.
+
+This mod performs a private, local-only self-audit and tells you the exact reason(s) if anything in your build is out of bounds.
+
+## Features
+
+- **Skill Points Check**: Sums spent skill points across `Global.skilltree_manager.trees` and flags if they exceed the legitimate `120` point cap.
+- **DLC Ownership Check** (`managers.dlc:is_dlc_unlocked`): Audits your equipped primary weapon, secondary weapon, weapon mods/attachments (excluding free parts bundled with equipped skins), weapon skins/colors, mask and mask customizations (material, pattern, colors), melee weapon, throwable/grenade, and character.
+- **Deployable & Throwable Limits Check**:
+  - Verifies that a secondary deployable is not equipped without *Jack of All Trades Aced*.
+  - Checks packed `outfit_string` amounts, live in-game equipment counts, and `tweak_data` caps against your current skill upgrades and vanilla maximums.
+  - Checks equipped, max, and synced grenade/throwable counts against vanilla limits.
+- **100% Local & Private**: Output is displayed only to you via `managers.chat:_receive_message` (green when clean, red with detailed reasons when flagged). Includes a `QuickMenu` fallback if triggered manually from the main menu where no chat window is open.
+- **Automatic + Manual Triggers**:
+  - Automatically runs when joining or hosting an online lobby and whenever your outfit/loadout updates in a lobby.
+  - Can also be triggered manually anytime (in menu or in game) via a configurable keybind.
+
+## Requirements
+
+- [SuperBLT 64-bit](https://modworkshop.net/mod/58342) (`blt_version: 2`)
+
+## Installation
+
+1. Download or clone this repository.
+2. Place the `CheaterTagSelfCheck` folder inside your `PAYDAY 2/mods/` directory so the structure looks like:
+   ```text
+   PAYDAY 2/
+   └── mods/
+       └── CheaterTagSelfCheck/
+           ├── mod.txt
+           ├── check.lua
+           └── hooks.lua
+   ```
+3. Launch PAYDAY 2.
+4. *(Optional)* Bind a manual check key under **Options → Mod Keybinds → Cheater Tag Self Check → Check Cheater Tag**.
+
+## Limitations
+
+- This mod is a **local diagnostic tool**, not an anti-cheat bypass.
+- If another installed mod overrides `managers.dlc:is_dlc_unlocked` locally (e.g., a DLC unlocker), local DLC checks will report items as unlocked even though other players in a lobby may still flag you based on their own entitlement verification.
+- Covers profile/loadout checks (skills, DLC items, deployables, and throwables); it does not predict dynamic mid-heist anti-cheat triggers (such as illegal bag spawns) or third-party host anti-cheat mod blacklists.
+
+## Author
+
+- `Agab`
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
