@@ -13,3 +13,7 @@ desktop.ini
 # Logs & temporary files
 *.log
 *.tmp
+
+# Release archives
+*.zip
+

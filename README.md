@@ -32,8 +32,8 @@ This mod performs a private, local-only self-audit and tells you the exact reaso
 
 ## Installation
 
-1. Download or clone this repository.
-2. Place the `CheaterTagSelfCheck` folder inside your `PAYDAY 2/mods/` directory so the structure looks like:
+1. Download the latest `CheaterTagSelfCheck-v1.0.zip` from [Releases](https://github.com/Agab01/pd2-cheater-tag-self-check/releases).
+2. Extract the `CheaterTagSelfCheck` folder into your `PAYDAY 2/mods/` directory so the structure looks like:
    ```text
    PAYDAY 2/
    └── mods/
@@ -42,7 +42,7 @@ This mod performs a private, local-only self-audit and tells you the exact reaso
            ├── check.lua
            └── hooks.lua
    ```
-3. Launch PAYDAY 2.
+3. Launch PAYDAY 2 and verify **Cheater Tag Self Check** is enabled under **Options → BLT Mods**.
 4. *(Optional)* Bind a manual check key under **Options → Mod Keybinds → Cheater Tag Self Check → Check Cheater Tag**.
 
 ## Limitations

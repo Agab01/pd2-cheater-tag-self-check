@@ -78,7 +78,7 @@ local function localize_name(name_id, fallback)
 			end
 		end
 	end
-	return tostring(fallback or name_id or "desconhecido")
+	return tostring(fallback or name_id or "unknown")
 end
 
 local function resolve_dlc(dlc, global_value)
@@ -244,7 +244,7 @@ function CheaterTagSelfCheck:check_skill_points(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Pontos de habilidade excedem o limite (%d/%d)", total_spent, self.MAX_SKILL_POINTS)
+			string.format("Skill points exceed the limit (%d/%d)", total_spent, self.MAX_SKILL_POINTS)
 		)
 	end
 end
@@ -283,7 +283,7 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 			add_reason(
 				reasons,
 				seen,
-				string.format("%s '%s' usa DLC nao desbloqueada (%s)", slot_label, weapon_name, weapon_locked_dlc)
+				string.format("%s '%s' uses an unowned DLC (%s)", slot_label, weapon_name, weapon_locked_dlc)
 			)
 		end
 	end
@@ -307,7 +307,7 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 				add_reason(
 					reasons,
 					seen,
-					string.format("Skin/cor '%s' na %s usa DLC nao desbloqueada (%s)", skin_name, slot_label:lower(), skin_dlc)
+					string.format("Skin/color '%s' on %s uses an unowned DLC (%s)", skin_name, slot_label:lower(), skin_dlc)
 				)
 			end
 
@@ -353,7 +353,7 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 			add_reason(
 				reasons,
 				seen,
-				string.format("Mod '%s' na %s usa DLC nao desbloqueada (%s)", part_name, slot_label:lower(), part_dlc)
+				string.format("Weapon mod '%s' on %s uses an unowned DLC (%s)", part_name, slot_label:lower(), part_dlc)
 			)
 		end
 	end
@@ -392,18 +392,18 @@ function CheaterTagSelfCheck:check_mask_dlc(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Mascara '%s' usa DLC nao desbloqueada (%s)", mask_name, mask_dlc)
+			string.format("Mask '%s' uses an unowned DLC (%s)", mask_name, mask_dlc)
 		)
 	end
 
 	-- Also check mask customizations (material, pattern, and colors)
 	if type(mask.blueprint) == "table" then
 		local bp_checks = {
-			{ key = "material", label = "Material de mascara", tbl = tweak_data.blackmarket and tweak_data.blackmarket.materials },
-			{ key = "pattern", label = "Estampa de mascara", tbl = tweak_data.blackmarket and tweak_data.blackmarket.textures },
-			{ key = "color", label = "Cor de mascara", tbl = tweak_data.blackmarket and tweak_data.blackmarket.colors },
-			{ key = "color_a", label = "Cor A de mascara", tbl = tweak_data.blackmarket and tweak_data.blackmarket.mask_colors },
-			{ key = "color_b", label = "Cor B de mascara", tbl = tweak_data.blackmarket and tweak_data.blackmarket.mask_colors }
+			{ key = "material", label = "Mask material", tbl = tweak_data.blackmarket and tweak_data.blackmarket.materials },
+			{ key = "pattern", label = "Mask pattern", tbl = tweak_data.blackmarket and tweak_data.blackmarket.textures },
+			{ key = "color", label = "Mask color", tbl = tweak_data.blackmarket and tweak_data.blackmarket.colors },
+			{ key = "color_a", label = "Mask color A", tbl = tweak_data.blackmarket and tweak_data.blackmarket.mask_colors },
+			{ key = "color_b", label = "Mask color B", tbl = tweak_data.blackmarket and tweak_data.blackmarket.mask_colors }
 		}
 
 		for _, info in ipairs(bp_checks) do
@@ -416,7 +416,7 @@ function CheaterTagSelfCheck:check_mask_dlc(reasons, seen)
 					add_reason(
 						reasons,
 						seen,
-						string.format("%s '%s' usa DLC nao desbloqueada (%s)", info.label, part_name, dlc)
+						string.format("%s '%s' uses an unowned DLC (%s)", info.label, part_name, dlc)
 					)
 				end
 			end
@@ -444,7 +444,7 @@ function CheaterTagSelfCheck:check_melee_dlc(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Arma corpo a corpo '%s' usa DLC nao desbloqueada (%s)", melee_name, dlc)
+			string.format("Melee weapon '%s' uses an unowned DLC (%s)", melee_name, dlc)
 		)
 	end
 end
@@ -469,7 +469,7 @@ function CheaterTagSelfCheck:check_grenade_dlc(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Arremessavel '%s' usa DLC nao desbloqueada (%s)", proj_name, dlc)
+			string.format("Throwable '%s' uses an unowned DLC (%s)", proj_name, dlc)
 		)
 	end
 end
@@ -544,7 +544,7 @@ function CheaterTagSelfCheck:check_character_dlc(reasons, seen)
 				add_reason(
 					reasons,
 					seen,
-					string.format("Personagem '%s' usa DLC nao desbloqueada (%s)", char_name, dlc)
+					string.format("Character '%s' uses an unowned DLC (%s)", char_name, dlc)
 				)
 				return
 			end
@@ -560,14 +560,14 @@ function CheaterTagSelfCheck:check_dlc_items(reasons, seen)
 	if managers.blackmarket.equipped_primary then
 		local ok, primary = pcall(managers.blackmarket.equipped_primary, managers.blackmarket)
 		if ok and primary then
-			self:check_weapon_dlc(primary, "Arma primaria", reasons, seen)
+			self:check_weapon_dlc(primary, "Primary weapon", reasons, seen)
 		end
 	end
 
 	if managers.blackmarket.equipped_secondary then
 		local ok, secondary = pcall(managers.blackmarket.equipped_secondary, managers.blackmarket)
 		if ok and secondary then
-			self:check_weapon_dlc(secondary, "Arma secundaria", reasons, seen)
+			self:check_weapon_dlc(secondary, "Secondary weapon", reasons, seen)
 		end
 	end
 
@@ -603,7 +603,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 			add_reason(
 				reasons,
 				seen,
-				string.format("Equipamento secundario (%s) sem a habilidade Jack of All Trades Aced", secondary_dep)
+				string.format("Secondary deployable (%s) equipped without Jack of All Trades Aced", secondary_dep)
 			)
 		end
 	end
@@ -636,7 +636,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 
 			local eq_tweak = eq_id and equipments_tweak[eq_id]
 			if eq_id and type(eq_tweak) == "table" and type(eq_tweak.quantity) == "table" then
-				local slot_label = (slot == 1) and "Equipamento primario" or "Equipamento secundario"
+				local slot_label = (slot == 1) and "Primary deployable" or "Secondary deployable"
 				local eq_name = localize_name(eq_tweak.text_id, eq_id)
 				local allowed_per_idx = {}
 
@@ -675,7 +675,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("%s '%s' excede o limite padrao (%d/%d)", slot_label, eq_name, skill_allowed, hard_cap)
+							string.format("%s '%s' exceeds vanilla limit (%d/%d)", slot_label, eq_name, skill_allowed, hard_cap)
 						)
 						effective_max = hard_cap
 					end
@@ -683,7 +683,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("%s '%s' excede o limite maximo (%d/%d)", slot_label, eq_name, skill_allowed, tweak_cap)
+							string.format("%s '%s' exceeds maximum limit (%d/%d)", slot_label, eq_name, skill_allowed, tweak_cap)
 						)
 						effective_max = tweak_cap
 					end
@@ -701,7 +701,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 							add_reason(
 								reasons,
 								seen,
-								string.format("%s '%s' no loadout excede o limite das skills (%d/%d)", slot_label, eq_name, num_outfit_amt, limit)
+								string.format("%s '%s' in loadout exceeds skill limit (%d/%d)", slot_label, eq_name, num_outfit_amt, limit)
 							)
 						end
 					elseif type(outfit_amt) == "table" then
@@ -712,7 +712,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 								add_reason(
 									reasons,
 									seen,
-									string.format("%s '%s' no loadout excede o limite das skills (%d/%d)", slot_label, eq_name, num_amt, limit)
+									string.format("%s '%s' in loadout exceeds skill limit (%d/%d)", slot_label, eq_name, num_amt, limit)
 								)
 							end
 						end
@@ -741,7 +741,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 								add_reason(
 									reasons,
 									seen,
-									string.format("%s '%s' em uso excede o limite das skills (%d/%d)", slot_label, eq_name, cur_amt, limit)
+									string.format("%s '%s' in game exceeds skill limit (%d/%d)", slot_label, eq_name, cur_amt, limit)
 								)
 							end
 						end
@@ -776,7 +776,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 				add_reason(
 					reasons,
 					seen,
-					string.format("Limite de arremessavel '%s' alterado acima do padrao (%d/%d)", proj_name, tweak_max, vanilla_max)
+					string.format("Throwable '%s' max limit modified above vanilla (%d/%d)", proj_name, tweak_max, vanilla_max)
 				)
 			end
 
@@ -786,7 +786,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 					add_reason(
 						reasons,
 						seen,
-						string.format("Quantidade de arremessavel '%s' excede o limite (%d/%d)", proj_name, eq_num, effective_max)
+						string.format("Throwable '%s' amount exceeds limit (%d/%d)", proj_name, eq_num, effective_max)
 					)
 				end
 
@@ -796,7 +796,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("Maximo de arremessavel '%s' excede o limite (%d/%d)", proj_name, player_max, effective_max)
+							string.format("Throwable '%s' max amount exceeds limit (%d/%d)", proj_name, player_max, effective_max)
 						)
 					end
 				end
@@ -820,7 +820,7 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("Arremessavel '%s' em partida excede o limite (%d/%d)", proj_name, synced_amt, effective_max)
+							string.format("Throwable '%s' in game exceeds limit (%d/%d)", proj_name, synced_amt, effective_max)
 						)
 					end
 				end
@@ -839,7 +839,7 @@ function CheaterTagSelfCheck:check_local_peer_flag(reasons, seen)
 	if local_peer and local_peer.is_cheater then
 		local ok, flagged = pcall(local_peer.is_cheater, local_peer)
 		if ok and flagged then
-			add_reason(reasons, seen, "Peer local ja marcado como CHEATER na sessao")
+			add_reason(reasons, seen, "Local peer is already flagged as CHEATER in this session")
 		end
 	end
 end
@@ -871,7 +871,7 @@ function CheaterTagSelfCheck:run_check(manual)
 	if not self:is_managers_ready() then
 		if manual then
 			self:send_local_message(
-				"Aguarde o jogo terminar de carregar os menus antes de executar a verificacao.",
+				"Please wait for the game menus to finish loading before running the check.",
 				Color.yellow,
 				true
 			)
@@ -885,10 +885,10 @@ function CheaterTagSelfCheck:run_check(manual)
 	local color
 
 	if is_cheater then
-		message = "VOCE ESTA COM TAG DE CHEATER! Motivo(s): " .. table.concat(reasons, "; ")
+		message = "YOU HAVE THE CHEATER TAG! Reason(s): " .. table.concat(reasons, "; ")
 		color = Color.red
 	else
-		message = "VOCE NAO ESTA COM TAG DE CHEATER."
+		message = "YOU DO NOT HAVE THE CHEATER TAG."
 		color = Color.green
 	end
 
@@ -940,13 +940,13 @@ function CheaterTagSelfCheck:schedule_auto_check(delay, force, attempt)
 
 		if #reasons > 0 then
 			CheaterTagSelfCheck:send_local_message(
-				"VOCE ESTA COM TAG DE CHEATER! Motivo(s): " .. table.concat(reasons, "; "),
+				"YOU HAVE THE CHEATER TAG! Reason(s): " .. table.concat(reasons, "; "),
 				Color.red,
 				false
 			)
 		else
 			CheaterTagSelfCheck:send_local_message(
-				"VOCE NAO ESTA COM TAG DE CHEATER.",
+				"YOU DO NOT HAVE THE CHEATER TAG.",
 				Color.green,
 				false
 			)
