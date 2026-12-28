@@ -47,7 +47,7 @@ When one or more cheater triggers are detected (red):
 
 ## Installation
 
-1. Download the latest `CheaterTagSelfCheck-v1.2.1.zip` from [Releases](https://github.com/Agab01/pd2-cheater-tag-self-check/releases).
+1. Download the latest `CheaterTagSelfCheck-v1.1.zip` from [Releases](https://github.com/Agab01/pd2-cheater-tag-self-check/releases).
 2. Extract the `CheaterTagSelfCheck` folder into your `PAYDAY 2/mods/` directory so the structure looks like:
    ```text
    PAYDAY 2/
