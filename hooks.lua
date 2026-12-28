@@ -63,4 +63,16 @@ elseif req == "lib/network/base/hostnetworksession" and not CheaterTagSelfCheck.
 			end
 		end)
 	end
+
+elseif req == "lib/managers/jobmanager" and not CheaterTagSelfCheck._registered_hooks[req] then
+	CheaterTagSelfCheck._registered_hooks[req] = true
+
+	if JobManager and JobManager.activate_job then
+		Hooks:PostHook(JobManager, "activate_job", "CheaterTagSelfCheck_ActivateJob", function(self)
+			if CheaterTagSelfCheck:is_online_session() and Network and Network.is_server and Network:is_server() then
+				local force = not CheaterTagSelfCheck._session_announced
+				CheaterTagSelfCheck:schedule_auto_check(0.8, force)
+			end
+		end)
+	end
 end

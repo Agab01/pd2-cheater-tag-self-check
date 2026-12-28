@@ -16,14 +16,15 @@ This mod performs a private, local-only self-audit and tells you the exact reaso
 ## Features
 
 - **Skill Points Check**: Sums spent skill points across `Global.skilltree_manager.trees` and flags if they exceed the legitimate `120` point cap.
-- **DLC Ownership Check** (`managers.dlc:is_dlc_unlocked`): Audits your equipped primary weapon, secondary weapon, weapon mods/attachments (excluding free parts bundled with equipped skins), weapon skins/colors, mask and mask customizations (material, pattern, colors), melee weapon, throwable/grenade, and character.
+- **DLC Ownership Check** (`managers.dlc:is_dlc_unlocked` + real Steam verification via `Steam:is_product_owned` / `Steam:is_product_installed` / `Steam:is_user_in_source`): Audits your equipped primary weapon, secondary weapon, weapon mods/attachments (excluding free parts bundled with equipped skins), weapon skins/colors, mask and mask customizations (material, pattern, colors), melee weapon, throwable/grenade, character, and catches cases where local `is_dlc_unlocked` disagrees with real Steam ownership.
+- **Hosted Contract / Heist Check** (mirrors `NetworkPeer:verify_job`): When you are the host (`Network:is_server()`), checks whether the active contract/heist requires an unowned DLC (automatically skipping Crime Spree and Holdout).
 - **Deployable & Throwable Limits Check**:
   - Verifies that a secondary deployable is not equipped without *Jack of All Trades Aced*.
   - Checks packed `outfit_string` amounts, live in-game equipment counts, and `tweak_data` caps against your current skill upgrades and vanilla maximums.
   - Checks equipped, max, and synced grenade/throwable counts against vanilla limits.
 - **100% Local & Private**: Output is displayed only to you via `managers.chat:_receive_message` (green when clean, red with detailed reasons when flagged). Includes a `QuickMenu` fallback if triggered manually from the main menu where no chat window is open.
 - **Automatic + Manual Triggers**:
-  - Automatically runs when joining or hosting an online lobby and whenever your outfit/loadout updates in a lobby.
+  - Automatically runs when joining or hosting an online lobby, switching hosted contracts, and whenever your outfit/loadout updates in a lobby.
   - Can also be triggered manually anytime (in menu or in game) via a configurable keybind.
 
 ## Requirements
@@ -32,7 +33,7 @@ This mod performs a private, local-only self-audit and tells you the exact reaso
 
 ## Installation
 
-1. Download the latest `CheaterTagSelfCheck-v1.0.zip` from [Releases](https://github.com/Agab01/pd2-cheater-tag-self-check/releases).
+1. Download the latest `CheaterTagSelfCheck-v1.1.zip` from [Releases](https://github.com/Agab01/pd2-cheater-tag-self-check/releases).
 2. Extract the `CheaterTagSelfCheck` folder into your `PAYDAY 2/mods/` directory so the structure looks like:
    ```text
    PAYDAY 2/
@@ -48,7 +49,7 @@ This mod performs a private, local-only self-audit and tells you the exact reaso
 ## Limitations
 
 - This mod is a **local diagnostic tool**, not an anti-cheat bypass.
-- If another installed mod overrides `managers.dlc:is_dlc_unlocked` locally (e.g., a DLC unlocker), local DLC checks will report items as unlocked even though other players in a lobby may still flag you based on their own entitlement verification.
+- On Steam, real DLC ownership is cross-checked directly via Steamworks (`Steam:is_product_owned` / `Steam:is_product_installed` / `Steam:is_user_in_source`), catching mismatches even if another mod overrides `managers.dlc:is_dlc_unlocked` locally. On non-Steam distributions (e.g., Epic Games), it falls back to `managers.dlc:is_dlc_unlocked`.
 - Covers profile/loadout checks (skills, DLC items, deployables, and throwables); it does not predict dynamic mid-heist anti-cheat triggers (such as illegal bag spawns) or third-party host anti-cheat mod blacklists.
 
 ## Author

@@ -46,6 +46,11 @@ local VANILLA_PROJECTILE_MAX = {
 	copr_ability = 1
 }
 
+-- Alternative Steam DLC keys that legitimately unlock a given DLC
+local STEAM_DLC_ALTERNATIVES = {
+	armored_transport = { "career_criminal_edition", "preorder" }
+}
+
 local function add_reason(reasons, seen, text)
 	if text and not seen[text] then
 		seen[text] = true
@@ -106,47 +111,158 @@ local function resolve_dlc(dlc, global_value)
 	return nil
 end
 
-local function is_dlc_locked(dlc_name)
-	if type(dlc_name) ~= "string" or dlc_name == "" then
+local function is_steam_distribution()
+	if not Steam then
 		return false
 	end
+	if SystemInfo and SystemInfo.distribution and Idstring then
+		local ok, dist = pcall(SystemInfo.distribution, SystemInfo)
+		if ok and dist ~= nil then
+			return dist == Idstring("STEAM")
+		end
+	end
+	return Steam.is_product_owned ~= nil
+end
+
+local function check_single_steam_dlc_data(dlc_data)
+	if type(dlc_data) ~= "table" then
+		return nil
+	end
+
+	if dlc_data.free or dlc_data.external then
+		return true
+	end
+
+	if dlc_data.app_id then
+		local checked = false
+		local owned = false
+		if Steam.is_product_owned then
+			local ok_own, res_own = pcall(Steam.is_product_owned, Steam, dlc_data.app_id)
+			if ok_own then
+				checked = true
+				if res_own then
+					owned = true
+				end
+			end
+		end
+		if not owned and not dlc_data.no_install and Steam.is_product_installed then
+			local ok_inst, res_inst = pcall(Steam.is_product_installed, Steam, dlc_data.app_id)
+			if ok_inst then
+				checked = true
+				if res_inst then
+					owned = true
+				end
+			end
+		end
+		if checked then
+			return owned
+		end
+		return nil
+	end
+
+	if dlc_data.source_id and Steam.is_user_in_source and Steam.userid then
+		local ok_uid, uid = pcall(Steam.userid, Steam)
+		if ok_uid and uid then
+			local ok_src, in_src = pcall(Steam.is_user_in_source, Steam, uid, dlc_data.source_id)
+			if ok_src then
+				return in_src and true or false
+			end
+		end
+	end
+
+	return nil
+end
+
+local function is_steam_dlc_owned(dlc_name)
+	if not is_steam_distribution() then
+		return nil
+	end
+
+	local all_dlc = Global and Global.dlc_manager and Global.dlc_manager.all_dlc_data
+	if type(all_dlc) ~= "table" then
+		return nil
+	end
+
+	local dlc_data = all_dlc[dlc_name]
+	if not dlc_data then
+		local dlc_tweak = tweak_data and tweak_data.dlc and tweak_data.dlc[dlc_name]
+		if type(dlc_tweak) == "table" and type(dlc_tweak.dlc) == "string" then
+			local alt_key = dlc_tweak.dlc:match("^has_(.+)$")
+			if alt_key then
+				dlc_data = all_dlc[alt_key]
+			end
+		end
+	end
+
+	local owned = check_single_steam_dlc_data(dlc_data)
+	if owned == false and STEAM_DLC_ALTERNATIVES[dlc_name] then
+		for _, alt_name in ipairs(STEAM_DLC_ALTERNATIVES[dlc_name]) do
+			if check_single_steam_dlc_data(all_dlc[alt_name]) == true then
+				return true
+			end
+		end
+	end
+
+	return owned
+end
+
+local function format_dlc_label(dlc_name, steam_unowned)
+	if steam_unowned then
+		return tostring(dlc_name) .. " - not owned on Steam"
+	end
+	return tostring(dlc_name)
+end
+
+local function is_dlc_locked(dlc_name)
+	if type(dlc_name) ~= "string" or dlc_name == "" then
+		return false, false
+	end
 	if dlc_name == "normal" or dlc_name == "infamous" or dlc_name == "free" then
-		return false
+		return false, false
 	end
 
 	local dlc_tweak = tweak_data and tweak_data.dlc and tweak_data.dlc[dlc_name]
 	if dlc_tweak and dlc_tweak.free then
-		return false
+		return false, false
 	end
 
-	if not (managers and managers.dlc and managers.dlc.is_dlc_unlocked) then
-		return false
+	if managers and managers.dlc and managers.dlc.is_dlc_unlocked then
+		local ok, unlocked = pcall(managers.dlc.is_dlc_unlocked, managers.dlc, dlc_name)
+		if ok and not unlocked then
+			return true, false
+		end
 	end
 
-	local ok, unlocked = pcall(managers.dlc.is_dlc_unlocked, managers.dlc, dlc_name)
-	if not ok then
-		return false
+	-- Cross-check real Steam ownership (catches cases where local is_dlc_unlocked is spoofed or stale)
+	if is_steam_dlc_owned(dlc_name) == false then
+		return true, true
 	end
 
-	return not unlocked
+	return false, false
 end
 
 local function get_entry_locked_dlc(entry, extra_gv)
 	if type(entry) == "table" then
 		local dlc = resolve_dlc(entry.dlc, entry.global_value)
-		if dlc and is_dlc_locked(dlc) then
-			return dlc
+		if dlc then
+			local locked, steam_unowned = is_dlc_locked(dlc)
+			if locked then
+				return dlc, steam_unowned
+			end
 		end
 	end
 
 	if extra_gv then
 		local dlc = resolve_dlc(nil, extra_gv)
-		if dlc and is_dlc_locked(dlc) then
-			return dlc
+		if dlc then
+			local locked, steam_unowned = is_dlc_locked(dlc)
+			if locked then
+				return dlc, steam_unowned
+			end
 		end
 	end
 
-	return nil
+	return nil, false
 end
 
 function CheaterTagSelfCheck:is_managers_ready()
@@ -264,16 +380,24 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 		local bm_weapon_tweak = tweak_data.blackmarket and tweak_data.blackmarket.weapons and tweak_data.blackmarket.weapons[weapon_id]
 		local upg_def = tweak_data.upgrades and tweak_data.upgrades.definitions and tweak_data.upgrades.definitions[weapon_id]
 
-		local candidates = {
-			upg_def and resolve_dlc(upg_def.dlc, upg_def.global_value) or nil,
-			weapon_tweak and resolve_dlc(weapon_tweak.dlc, weapon_tweak.global_value) or nil,
-			bm_weapon_tweak and resolve_dlc(bm_weapon_tweak.dlc, bm_weapon_tweak.global_value) or nil,
-			resolve_dlc(nil, crafted.global_value)
-		}
+		local candidates = {}
+		local function push_candidate(val)
+			if val then
+				table.insert(candidates, val)
+			end
+		end
 
+		push_candidate(upg_def and resolve_dlc(upg_def.dlc, upg_def.global_value) or nil)
+		push_candidate(weapon_tweak and resolve_dlc(weapon_tweak.dlc, weapon_tweak.global_value) or nil)
+		push_candidate(bm_weapon_tweak and resolve_dlc(bm_weapon_tweak.dlc, bm_weapon_tweak.global_value) or nil)
+		push_candidate(resolve_dlc(nil, crafted.global_value))
+
+		local weapon_steam_unowned = false
 		for _, dlc in ipairs(candidates) do
-			if dlc and is_dlc_locked(dlc) then
+			local locked, steam_unowned = is_dlc_locked(dlc)
+			if locked then
 				weapon_locked_dlc = dlc
+				weapon_steam_unowned = steam_unowned
 				break
 			end
 		end
@@ -283,7 +407,7 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 			add_reason(
 				reasons,
 				seen,
-				string.format("%s '%s' uses an unowned DLC (%s)", slot_label, weapon_name, weapon_locked_dlc)
+				string.format("%s '%s' uses an unowned DLC (%s)", slot_label, weapon_name, format_dlc_label(weapon_locked_dlc, weapon_steam_unowned))
 			)
 		end
 	end
@@ -301,13 +425,13 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 		end
 
 		if skin_tweak then
-			local skin_dlc = get_entry_locked_dlc(skin_tweak)
+			local skin_dlc, skin_steam_unowned = get_entry_locked_dlc(skin_tweak)
 			if skin_dlc then
 				local skin_name = localize_name(skin_tweak.name_id, skin_id)
 				add_reason(
 					reasons,
 					seen,
-					string.format("Skin/color '%s' on %s uses an unowned DLC (%s)", skin_name, slot_label:lower(), skin_dlc)
+					string.format("Skin/color '%s' on %s uses an unowned DLC (%s)", skin_name, slot_label:lower(), format_dlc_label(skin_dlc, skin_steam_unowned))
 				)
 			end
 
@@ -341,7 +465,7 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 		checked_parts[part_id] = true
 
 		local part_tweak = factory_parts and factory_parts[part_id]
-		local part_dlc = get_entry_locked_dlc(part_tweak, part_gv)
+		local part_dlc, part_steam_unowned = get_entry_locked_dlc(part_tweak, part_gv)
 
 		if part_dlc then
 			-- Avoid duplicate warning for a default part tied to the same DLC already reported for the weapon
@@ -353,7 +477,7 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 			add_reason(
 				reasons,
 				seen,
-				string.format("Weapon mod '%s' on %s uses an unowned DLC (%s)", part_name, slot_label:lower(), part_dlc)
+				string.format("Weapon mod '%s' on %s uses an unowned DLC (%s)", part_name, slot_label:lower(), format_dlc_label(part_dlc, part_steam_unowned))
 			)
 		end
 	end
@@ -386,13 +510,13 @@ function CheaterTagSelfCheck:check_mask_dlc(reasons, seen)
 	local masks_tweak = tweak_data.blackmarket and tweak_data.blackmarket.masks
 	local mask_tweak = mask_id and masks_tweak and masks_tweak[mask_id]
 
-	local mask_dlc = get_entry_locked_dlc(mask_tweak, mask.global_value)
+	local mask_dlc, mask_steam_unowned = get_entry_locked_dlc(mask_tweak, mask.global_value)
 	if mask_dlc then
 		local mask_name = localize_name(mask_tweak and mask_tweak.name_id, mask_id)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Mask '%s' uses an unowned DLC (%s)", mask_name, mask_dlc)
+			string.format("Mask '%s' uses an unowned DLC (%s)", mask_name, format_dlc_label(mask_dlc, mask_steam_unowned))
 		)
 	end
 
@@ -410,13 +534,13 @@ function CheaterTagSelfCheck:check_mask_dlc(reasons, seen)
 			local bp_part = mask.blueprint[info.key]
 			if type(bp_part) == "table" and bp_part.id and bp_part.id ~= "nothing" and bp_part.id ~= "no_color_no_material" and bp_part.id ~= "no_color_full_material" then
 				local entry = info.tbl and info.tbl[bp_part.id]
-				local dlc = get_entry_locked_dlc(entry, bp_part.global_value)
+				local dlc, steam_unowned = get_entry_locked_dlc(entry, bp_part.global_value)
 				if dlc then
 					local part_name = localize_name(entry and entry.name_id, bp_part.id)
 					add_reason(
 						reasons,
 						seen,
-						string.format("%s '%s' uses an unowned DLC (%s)", info.label, part_name, dlc)
+						string.format("%s '%s' uses an unowned DLC (%s)", info.label, part_name, format_dlc_label(dlc, steam_unowned))
 					)
 				end
 			end
@@ -437,14 +561,14 @@ function CheaterTagSelfCheck:check_melee_dlc(reasons, seen)
 	local melee_tweak = tweak_data.blackmarket
 		and tweak_data.blackmarket.melee_weapons
 		and tweak_data.blackmarket.melee_weapons[melee_id]
-	local dlc = get_entry_locked_dlc(melee_tweak)
+	local dlc, steam_unowned = get_entry_locked_dlc(melee_tweak)
 
 	if dlc then
 		local melee_name = localize_name(melee_tweak and melee_tweak.name_id, melee_id)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Melee weapon '%s' uses an unowned DLC (%s)", melee_name, dlc)
+			string.format("Melee weapon '%s' uses an unowned DLC (%s)", melee_name, format_dlc_label(dlc, steam_unowned))
 		)
 	end
 end
@@ -462,14 +586,14 @@ function CheaterTagSelfCheck:check_grenade_dlc(reasons, seen)
 	local proj_tweak = tweak_data.blackmarket
 		and tweak_data.blackmarket.projectiles
 		and tweak_data.blackmarket.projectiles[grenade_id]
-	local dlc = get_entry_locked_dlc(proj_tweak)
+	local dlc, steam_unowned = get_entry_locked_dlc(proj_tweak)
 
 	if dlc then
 		local proj_name = localize_name(proj_tweak and proj_tweak.name_id, grenade_id)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Throwable '%s' uses an unowned DLC (%s)", proj_name, dlc)
+			string.format("Throwable '%s' uses an unowned DLC (%s)", proj_name, format_dlc_label(dlc, steam_unowned))
 		)
 	end
 end
@@ -538,13 +662,13 @@ function CheaterTagSelfCheck:check_character_dlc(reasons, seen)
 	for _, char_id in ipairs(char_candidates) do
 		local entry = (locked_table and locked_table[char_id]) or chars_tweak[char_id]
 		if type(entry) == "table" then
-			local dlc = get_entry_locked_dlc(entry)
+			local dlc, steam_unowned = get_entry_locked_dlc(entry)
 			if dlc then
 				local char_name = localize_name(entry.name_id, char_id)
 				add_reason(
 					reasons,
 					seen,
-					string.format("Character '%s' uses an unowned DLC (%s)", char_name, dlc)
+					string.format("Character '%s' uses an unowned DLC (%s)", char_name, format_dlc_label(dlc, steam_unowned))
 				)
 				return
 			end
@@ -829,6 +953,75 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 	end
 end
 
+-- Hosted contract / heist DLC check (mirrors NetworkPeer:verify_job when acting as host)
+function CheaterTagSelfCheck:check_hosted_job(reasons, seen)
+	if not (Network and Network.is_server and Network:is_server()) then
+		return
+	end
+	if not (managers and managers.job and managers.job.current_job_id and tweak_data and tweak_data.narrative) then
+		return
+	end
+
+	-- Crime Spree and Holdout do not enforce individual heist DLC ownership
+	if managers.crime_spree and managers.crime_spree.is_active then
+		local ok_cs, is_cs = pcall(managers.crime_spree.is_active, managers.crime_spree)
+		if ok_cs and is_cs then
+			return
+		end
+	end
+	if managers.skirmish and managers.skirmish.is_skirmish then
+		local ok_sk, is_sk = pcall(managers.skirmish.is_skirmish, managers.skirmish)
+		if ok_sk and is_sk then
+			return
+		end
+	end
+
+	local ok_job, job_id = pcall(managers.job.current_job_id, managers.job)
+	if not ok_job or type(job_id) ~= "string" or job_id == "" then
+		return
+	end
+
+	local narrative = tweak_data.narrative
+	local raw_job = type(narrative.jobs) == "table" and narrative.jobs[job_id] or nil
+	local resolved_job = nil
+	if narrative.job_data then
+		local ok_jd, jd = pcall(narrative.job_data, narrative, job_id)
+		if ok_jd and type(jd) == "table" then
+			resolved_job = jd
+		end
+	end
+
+	local job_entries = {}
+	if type(resolved_job) == "table" then
+		table.insert(job_entries, resolved_job)
+	end
+	if type(raw_job) == "table" and raw_job ~= resolved_job then
+		table.insert(job_entries, raw_job)
+	end
+	if type(raw_job) == "table" and type(raw_job.job_wrapper) == "table" and type(narrative.jobs) == "table" then
+		local wrapped_id = raw_job.job_wrapper[1]
+		if wrapped_id and type(narrative.jobs[wrapped_id]) == "table" then
+			table.insert(job_entries, narrative.jobs[wrapped_id])
+		end
+	end
+
+	for _, entry in ipairs(job_entries) do
+		local job_dlc, steam_unowned = get_entry_locked_dlc(entry)
+		if job_dlc then
+			local job_name = localize_name(
+				(resolved_job and resolved_job.name_id) or (raw_job and raw_job.name_id) or entry.name_id,
+				job_id
+			)
+			add_reason(
+				reasons,
+				seen,
+				string.format("Hosted contract '%s' uses an unowned DLC (%s)", job_name, format_dlc_label(job_dlc, steam_unowned))
+			)
+			return
+		end
+	end
+end
+
 -- Check whether the local peer is already flagged as a cheater in the current session
 function CheaterTagSelfCheck:check_local_peer_flag(reasons, seen)
 	if not (managers and managers.network and managers.network.session) then
@@ -850,6 +1043,7 @@ function CheaterTagSelfCheck:evaluate_profile()
 
 	self:check_skill_points(reasons, seen)
 	self:check_dlc_items(reasons, seen)
+	self:check_hosted_job(reasons, seen)
 	self:check_deployables_and_grenades(reasons, seen)
 	self:check_local_peer_flag(reasons, seen)
 
@@ -864,7 +1058,16 @@ function CheaterTagSelfCheck:build_auto_signature(reasons)
 			outfit_str = str
 		end
 	end
-	return outfit_str .. "|" .. table.concat(reasons, ";")
+
+	local hosted_job_id = ""
+	if Network and Network.is_server and Network:is_server() and managers and managers.job and managers.job.current_job_id then
+		local ok, jid = pcall(managers.job.current_job_id, managers.job)
+		if ok and type(jid) == "string" then
+			hosted_job_id = jid
+		end
+	end
+
+	return outfit_str .. "|" .. hosted_job_id .. "|" .. table.concat(reasons, ";")
 end
 
 function CheaterTagSelfCheck:run_check(manual)
