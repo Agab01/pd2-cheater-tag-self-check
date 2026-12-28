@@ -22,10 +22,24 @@ This mod performs a private, local-only self-audit and tells you the exact reaso
   - Verifies that a secondary deployable is not equipped without *Jack of All Trades Aced*.
   - Checks packed `outfit_string` amounts, live in-game equipment counts, and `tweak_data` caps against your current skill upgrades and vanilla maximums.
   - Checks equipped, max, and synced grenade/throwable counts against vanilla limits.
-- **100% Local & Private**: Output is displayed only to you via `managers.chat:_receive_message` (green when clean, red with detailed reasons when flagged). Includes a `QuickMenu` fallback if triggered manually from the main menu where no chat window is open.
+- **100% Local & Private**: Output is displayed only to you via `managers.chat:_receive_message` (green when clean, red with PAYDAY 2-style trigger categories and exact offending items/DLCs when flagged). Includes a `QuickMenu` fallback if triggered manually from the main menu where no chat window is open.
 - **Automatic + Manual Triggers**:
   - Automatically runs when joining or hosting an online lobby, switching hosted contracts, and whenever your outfit/loadout updates in a lobby.
   - Can also be triggered manually anytime (in menu or in game) via a configurable keybind.
+
+## Example Output
+
+When clean (green):
+```text
+[CheaterCheck] YOU DO NOT HAVE THE CHEATER TAG.
+```
+
+When one or more cheater triggers are detected (red):
+```text
+[CheaterCheck] YOU HAVE THE CHEATER TAG! Trigger(s) detected:
+[CheaterCheck] [INVALID WEAPON] You are trying to use an invalid weapon (Primary weapon 'KSP' - unowned DLC: gage_pack_lmg - not owned on Steam)
+[CheaterCheck] [INVALID JOB] You are trying to host an invalid contract (Contract 'The Big Bank' - unowned DLC: big_bank - not owned on Steam)
+```
 
 ## Requirements
 
@@ -33,7 +47,7 @@ This mod performs a private, local-only self-audit and tells you the exact reaso
 
 ## Installation
 
-1. Download the latest `CheaterTagSelfCheck-v1.1.zip` from [Releases](https://github.com/Agab01/pd2-cheater-tag-self-check/releases).
+1. Download the latest `CheaterTagSelfCheck-v1.2.zip` from [Releases](https://github.com/Agab01/pd2-cheater-tag-self-check/releases).
 2. Extract the `CheaterTagSelfCheck` folder into your `PAYDAY 2/mods/` directory so the structure looks like:
    ```text
    PAYDAY 2/

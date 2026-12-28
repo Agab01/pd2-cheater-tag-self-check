@@ -2,7 +2,7 @@
 	"name": "Cheater Tag Self Check",
 	"description": "Locally checks whether your current profile or loadout triggers the red CHEATER tag in online lobbies, showing the result only to you in local chat.",
 	"author": "Agab",
-	"version": "1.1",
+	"version": "1.2",
 	"blt_version": 2,
 	"keybinds": [
 		{

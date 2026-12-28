@@ -51,10 +51,78 @@ local STEAM_DLC_ALTERNATIVES = {
 	armored_transport = { "career_criminal_edition", "preorder" }
 }
 
-local function add_reason(reasons, seen, text)
-	if text and not seen[text] then
-		seen[text] = true
-		table.insert(reasons, text)
+-- Game-style cheater warning categories mirroring PAYDAY 2's anti-cheat chat reasons
+local CHEAT_MESSAGES = {
+	INVALID_SKILLS = {
+		tag = "INVALID SKILLS",
+		text = "You are using too many skill points"
+	},
+	INVALID_WEAPON = {
+		tag = "INVALID WEAPON",
+		text = "You are trying to use an invalid weapon"
+	},
+	INVALID_WEAPON_MOD = {
+		tag = "INVALID WEAPON MOD",
+		text = "You are trying to use an invalid weapon mod"
+	},
+	INVALID_WEAPON_SKIN = {
+		tag = "INVALID WEAPON SKIN",
+		text = "You are trying to use an invalid weapon skin/color"
+	},
+	INVALID_MASK = {
+		tag = "INVALID MASK",
+		text = "You are trying to use an invalid mask"
+	},
+	INVALID_MELEE = {
+		tag = "INVALID MELEE",
+		text = "You are trying to use an invalid melee weapon"
+	},
+	INVALID_THROWABLE = {
+		tag = "INVALID THROWABLE",
+		text = "You are trying to use an invalid throwable"
+	},
+	INVALID_CHARACTER = {
+		tag = "INVALID CHARACTER",
+		text = "You are trying to use an invalid character"
+	},
+	INVALID_JOB = {
+		tag = "INVALID JOB",
+		text = "You are trying to host an invalid contract"
+	},
+	INVALID_DEPLOYABLE = {
+		tag = "INVALID DEPLOYABLE",
+		text = "You are trying to use an invalid deployable"
+	},
+	MANY_DEPLOYABLES = {
+		tag = "TOO MANY DEPLOYABLES",
+		text = "You are trying to use too many deployables"
+	},
+	MANY_THROWABLES = {
+		tag = "TOO MANY THROWABLES",
+		text = "You are trying to use too many throwables"
+	},
+	SESSION_CHEATER = {
+		tag = "SESSION CHEATER",
+		text = "You are already marked as CHEATER in this session"
+	}
+}
+
+local function add_reason(reasons, seen, reason_key, detail)
+	local info = CHEAT_MESSAGES[reason_key]
+	local line
+	if info then
+		if detail and detail ~= "" then
+			line = string.format("[%s] %s (%s)", info.tag, info.text, detail)
+		else
+			line = string.format("[%s] %s", info.tag, info.text)
+		end
+	else
+		line = tostring(detail or reason_key or "")
+	end
+
+	if line ~= "" and not seen[line] then
+		seen[line] = true
+		table.insert(reasons, line)
 	end
 end
 
@@ -299,19 +367,22 @@ function CheaterTagSelfCheck:has_chat_receiver()
 	return false
 end
 
-function CheaterTagSelfCheck:send_local_message(message, color, manual)
+function CheaterTagSelfCheck:send_local_lines(lines, color, manual)
 	local final_color = color or Color.white
+	local has_receiver = self:has_chat_receiver()
 	local sent_to_chat = false
 
-	if managers and managers.chat and managers.chat._receive_message then
-		local ok = pcall(managers.chat._receive_message, managers.chat, self.CHAT_CHANNEL, self.CHAT_TAG, message, final_color)
-		if ok and self:has_chat_receiver() then
-			sent_to_chat = true
+	for _, message in ipairs(lines) do
+		if managers and managers.chat and managers.chat._receive_message then
+			local ok = pcall(managers.chat._receive_message, managers.chat, self.CHAT_CHANNEL, self.CHAT_TAG, message, final_color)
+			if ok and has_receiver then
+				sent_to_chat = true
+			end
 		end
-	end
 
-	if log then
-		log(self.CHAT_TAG .. " " .. tostring(message))
+		if log then
+			log(self.CHAT_TAG .. " " .. tostring(message))
+		end
 	end
 
 	-- Visual fallback only when triggered manually outside a lobby (no active chat window)
@@ -319,7 +390,7 @@ function CheaterTagSelfCheck:send_local_message(message, color, manual)
 		pcall(function()
 			QuickMenu:new(
 				self.CHAT_TAG,
-				message,
+				table.concat(lines, "\n"),
 				{
 					{ text = "OK", is_cancel_button = true }
 				},
@@ -327,6 +398,24 @@ function CheaterTagSelfCheck:send_local_message(message, color, manual)
 			)
 		end)
 	end
+end
+
+function CheaterTagSelfCheck:send_local_message(message, color, manual)
+	self:send_local_lines({ message }, color, manual)
+end
+
+function CheaterTagSelfCheck:report_result(reasons, manual)
+	if #reasons > 0 then
+		local lines = { "YOU HAVE THE CHEATER TAG! Trigger(s) detected:" }
+		for _, reason in ipairs(reasons) do
+			table.insert(lines, reason)
+		end
+		self:send_local_lines(lines, Color.red, manual)
+		return true
+	end
+
+	self:send_local_lines({ "YOU DO NOT HAVE THE CHEATER TAG." }, Color.green, manual)
+	return false
 end
 
 -- (a) Skill points check in Global.skilltree_manager.trees
@@ -360,7 +449,8 @@ function CheaterTagSelfCheck:check_skill_points(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Skill points exceed the limit (%d/%d)", total_spent, self.MAX_SKILL_POINTS)
+			"INVALID_SKILLS",
+			string.format("%d/%d skill points spent", total_spent, self.MAX_SKILL_POINTS)
 		)
 	end
 end
@@ -407,7 +497,8 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 			add_reason(
 				reasons,
 				seen,
-				string.format("%s '%s' uses an unowned DLC (%s)", slot_label, weapon_name, format_dlc_label(weapon_locked_dlc, weapon_steam_unowned))
+				"INVALID_WEAPON",
+				string.format("%s '%s' - unowned DLC: %s", slot_label, weapon_name, format_dlc_label(weapon_locked_dlc, weapon_steam_unowned))
 			)
 		end
 	end
@@ -431,7 +522,8 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 				add_reason(
 					reasons,
 					seen,
-					string.format("Skin/color '%s' on %s uses an unowned DLC (%s)", skin_name, slot_label:lower(), format_dlc_label(skin_dlc, skin_steam_unowned))
+					"INVALID_WEAPON_SKIN",
+					string.format("'%s' on %s - unowned DLC: %s", skin_name, slot_label:lower(), format_dlc_label(skin_dlc, skin_steam_unowned))
 				)
 			end
 
@@ -477,7 +569,8 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 			add_reason(
 				reasons,
 				seen,
-				string.format("Weapon mod '%s' on %s uses an unowned DLC (%s)", part_name, slot_label:lower(), format_dlc_label(part_dlc, part_steam_unowned))
+				"INVALID_WEAPON_MOD",
+				string.format("'%s' on %s - unowned DLC: %s", part_name, slot_label:lower(), format_dlc_label(part_dlc, part_steam_unowned))
 			)
 		end
 	end
@@ -516,7 +609,8 @@ function CheaterTagSelfCheck:check_mask_dlc(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Mask '%s' uses an unowned DLC (%s)", mask_name, format_dlc_label(mask_dlc, mask_steam_unowned))
+			"INVALID_MASK",
+			string.format("Mask '%s' - unowned DLC: %s", mask_name, format_dlc_label(mask_dlc, mask_steam_unowned))
 		)
 	end
 
@@ -540,7 +634,8 @@ function CheaterTagSelfCheck:check_mask_dlc(reasons, seen)
 					add_reason(
 						reasons,
 						seen,
-						string.format("%s '%s' uses an unowned DLC (%s)", info.label, part_name, format_dlc_label(dlc, steam_unowned))
+						"INVALID_MASK",
+						string.format("%s '%s' - unowned DLC: %s", info.label, part_name, format_dlc_label(dlc, steam_unowned))
 					)
 				end
 			end
@@ -568,7 +663,8 @@ function CheaterTagSelfCheck:check_melee_dlc(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Melee weapon '%s' uses an unowned DLC (%s)", melee_name, format_dlc_label(dlc, steam_unowned))
+			"INVALID_MELEE",
+			string.format("'%s' - unowned DLC: %s", melee_name, format_dlc_label(dlc, steam_unowned))
 		)
 	end
 end
@@ -593,7 +689,8 @@ function CheaterTagSelfCheck:check_grenade_dlc(reasons, seen)
 		add_reason(
 			reasons,
 			seen,
-			string.format("Throwable '%s' uses an unowned DLC (%s)", proj_name, format_dlc_label(dlc, steam_unowned))
+			"INVALID_THROWABLE",
+			string.format("'%s' - unowned DLC: %s", proj_name, format_dlc_label(dlc, steam_unowned))
 		)
 	end
 end
@@ -668,7 +765,8 @@ function CheaterTagSelfCheck:check_character_dlc(reasons, seen)
 				add_reason(
 					reasons,
 					seen,
-					string.format("Character '%s' uses an unowned DLC (%s)", char_name, format_dlc_label(dlc, steam_unowned))
+					"INVALID_CHARACTER",
+					string.format("'%s' - unowned DLC: %s", char_name, format_dlc_label(dlc, steam_unowned))
 				)
 				return
 			end
@@ -727,7 +825,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 			add_reason(
 				reasons,
 				seen,
-				string.format("Secondary deployable (%s) equipped without Jack of All Trades Aced", secondary_dep)
+				"INVALID_DEPLOYABLE",
+				string.format("Secondary deployable '%s' without Jack of All Trades Aced", secondary_dep)
 			)
 		end
 	end
@@ -799,7 +898,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("%s '%s' exceeds vanilla limit (%d/%d)", slot_label, eq_name, skill_allowed, hard_cap)
+							"MANY_DEPLOYABLES",
+							string.format("%s '%s': %d/%d vanilla max", slot_label, eq_name, skill_allowed, hard_cap)
 						)
 						effective_max = hard_cap
 					end
@@ -807,7 +907,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("%s '%s' exceeds maximum limit (%d/%d)", slot_label, eq_name, skill_allowed, tweak_cap)
+							"MANY_DEPLOYABLES",
+							string.format("%s '%s': %d/%d max", slot_label, eq_name, skill_allowed, tweak_cap)
 						)
 						effective_max = tweak_cap
 					end
@@ -825,7 +926,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 							add_reason(
 								reasons,
 								seen,
-								string.format("%s '%s' in loadout exceeds skill limit (%d/%d)", slot_label, eq_name, num_outfit_amt, limit)
+								"MANY_DEPLOYABLES",
+								string.format("%s '%s' in loadout: %d/%d", slot_label, eq_name, num_outfit_amt, limit)
 							)
 						end
 					elseif type(outfit_amt) == "table" then
@@ -836,7 +938,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 								add_reason(
 									reasons,
 									seen,
-									string.format("%s '%s' in loadout exceeds skill limit (%d/%d)", slot_label, eq_name, num_amt, limit)
+									"MANY_DEPLOYABLES",
+									string.format("%s '%s' in loadout: %d/%d", slot_label, eq_name, num_amt, limit)
 								)
 							end
 						end
@@ -865,7 +968,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 								add_reason(
 									reasons,
 									seen,
-									string.format("%s '%s' in game exceeds skill limit (%d/%d)", slot_label, eq_name, cur_amt, limit)
+									"MANY_DEPLOYABLES",
+									string.format("%s '%s' in game: %d/%d", slot_label, eq_name, cur_amt, limit)
 								)
 							end
 						end
@@ -900,7 +1004,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 				add_reason(
 					reasons,
 					seen,
-					string.format("Throwable '%s' max limit modified above vanilla (%d/%d)", proj_name, tweak_max, vanilla_max)
+					"MANY_THROWABLES",
+					string.format("'%s' max cap modified: %d/%d", proj_name, tweak_max, vanilla_max)
 				)
 			end
 
@@ -910,7 +1015,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 					add_reason(
 						reasons,
 						seen,
-						string.format("Throwable '%s' amount exceeds limit (%d/%d)", proj_name, eq_num, effective_max)
+						"MANY_THROWABLES",
+						string.format("'%s' equipped: %d/%d", proj_name, eq_num, effective_max)
 					)
 				end
 
@@ -920,7 +1026,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("Throwable '%s' max amount exceeds limit (%d/%d)", proj_name, player_max, effective_max)
+							"MANY_THROWABLES",
+							string.format("'%s' max amount: %d/%d", proj_name, player_max, effective_max)
 						)
 					end
 				end
@@ -944,7 +1051,8 @@ function CheaterTagSelfCheck:check_deployables_and_grenades(reasons, seen)
 						add_reason(
 							reasons,
 							seen,
-							string.format("Throwable '%s' in game exceeds limit (%d/%d)", proj_name, synced_amt, effective_max)
+							"MANY_THROWABLES",
+							string.format("'%s' in game: %d/%d", proj_name, synced_amt, effective_max)
 						)
 					end
 				end
@@ -1015,7 +1123,8 @@ function CheaterTagSelfCheck:check_hosted_job(reasons, seen)
 			add_reason(
 				reasons,
 				seen,
-				string.format("Hosted contract '%s' uses an unowned DLC (%s)", job_name, format_dlc_label(job_dlc, steam_unowned))
+				"INVALID_JOB",
+				string.format("Contract '%s' - unowned DLC: %s", job_name, format_dlc_label(job_dlc, steam_unowned))
 			)
 			return
 		end
@@ -1032,7 +1141,7 @@ function CheaterTagSelfCheck:check_local_peer_flag(reasons, seen)
 	if local_peer and local_peer.is_cheater then
 		local ok, flagged = pcall(local_peer.is_cheater, local_peer)
 		if ok and flagged then
-			add_reason(reasons, seen, "Local peer is already flagged as CHEATER in this session")
+			add_reason(reasons, seen, "SESSION_CHEATER")
 		end
 	end
 end
@@ -1083,19 +1192,7 @@ function CheaterTagSelfCheck:run_check(manual)
 	end
 
 	local reasons = self:evaluate_profile()
-	local is_cheater = #reasons > 0
-	local message
-	local color
-
-	if is_cheater then
-		message = "YOU HAVE THE CHEATER TAG! Reason(s): " .. table.concat(reasons, "; ")
-		color = Color.red
-	else
-		message = "YOU DO NOT HAVE THE CHEATER TAG."
-		color = Color.green
-	end
-
-	self:send_local_message(message, color, manual)
+	local is_cheater = self:report_result(reasons, manual)
 	return is_cheater, reasons
 end
 
@@ -1141,19 +1238,7 @@ function CheaterTagSelfCheck:schedule_auto_check(delay, force, attempt)
 		CheaterTagSelfCheck._session_announced = true
 		CheaterTagSelfCheck._last_auto_signature = signature
 
-		if #reasons > 0 then
-			CheaterTagSelfCheck:send_local_message(
-				"YOU HAVE THE CHEATER TAG! Reason(s): " .. table.concat(reasons, "; "),
-				Color.red,
-				false
-			)
-		else
-			CheaterTagSelfCheck:send_local_message(
-				"YOU DO NOT HAVE THE CHEATER TAG.",
-				Color.green,
-				false
-			)
-		end
+		CheaterTagSelfCheck:report_result(reasons, false)
 	end)
 end
 
