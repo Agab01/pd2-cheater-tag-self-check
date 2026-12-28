@@ -65,10 +65,6 @@ local CHEAT_MESSAGES = {
 		tag = "INVALID WEAPON MOD",
 		text = "You are trying to use an invalid weapon mod"
 	},
-	INVALID_WEAPON_SKIN = {
-		tag = "INVALID WEAPON SKIN",
-		text = "You are trying to use an invalid weapon skin/color"
-	},
 	INVALID_MASK = {
 		tag = "INVALID MASK",
 		text = "You are trying to use an invalid mask"
@@ -515,22 +511,9 @@ function CheaterTagSelfCheck:check_weapon_dlc(crafted, slot_label, reasons, seen
 			skin_tweak = tweak_data.blackmarket.weapon_colors[skin_id]
 		end
 
-		if skin_tweak then
-			local skin_dlc, skin_steam_unowned = get_entry_locked_dlc(skin_tweak)
-			if skin_dlc then
-				local skin_name = localize_name(skin_tweak.name_id, skin_id)
-				add_reason(
-					reasons,
-					seen,
-					"INVALID_WEAPON_SKIN",
-					string.format("'%s' on %s - unowned DLC: %s", skin_name, slot_label:lower(), format_dlc_label(skin_dlc, skin_steam_unowned))
-				)
-			end
-
-			if type(skin_tweak.default_blueprint) == "table" then
-				for _, part_id in ipairs(skin_tweak.default_blueprint) do
-					cosmetic_parts[part_id] = true
-				end
+		if skin_tweak and type(skin_tweak.default_blueprint) == "table" then
+			for _, part_id in ipairs(skin_tweak.default_blueprint) do
+				cosmetic_parts[part_id] = true
 			end
 		end
 	end
